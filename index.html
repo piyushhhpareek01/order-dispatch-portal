@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Management Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #fafafa;
+            color: #09090b;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #e4e4e7; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d4d4d8; }
+    </style>
+</head>
+<body class="antialiased selection:bg-zinc-900 selection:text-white">
+
+    <!-- ==================== 1. MINIMALIST PASSCODE GATE ==================== -->
+    <div id="loginScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-50 p-4">
+        <div class="w-full max-w-sm bg-white rounded-xl border border-zinc-200 shadow-sm p-6 sm:p-8">
+            <div class="mb-6">
+                <div class="w-9 h-9 rounded-lg bg-zinc-900 text-white flex items-center justify-center mb-4">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
+                </div>
+                <h1 class="text-lg font-semibold tracking-tight text-zinc-900">Order Management</h1>
+                <p class="text-sm text-zinc-500 mt-1">Enter access passcode to continue.</p>
+            </div>
+            
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label for="portalPassword" class="block text-xs font-medium text-zinc-700 mb-1.5">Passcode</label>
+                    <input type="password" id="portalPassword" required autocomplete="off" placeholder="••••••"
+                        class="w-full px-3.5 py-2.5 bg-white border border-zinc-300 rounded-lg text-sm text-zinc-900 tracking-widest focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900 transition">
+                    <p id="loginError" class="hidden text-xs text-red-600 mt-1.5">Invalid passcode.</p>
+                </div>
+
+                <button type="submit" class="w-full py-2.5 px-4 bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium rounded-lg transition">
+                    Unlock Workspace
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 2. MAIN WORKSPACE ==================== -->
+    <div id="appShell" class="hidden min-h-screen flex flex-col">
+        
+        <!-- Top Header -->
+        <header class="bg-white border-b border-zinc-200 sticky top-0 z-30">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+                <!-- Left: Title & Navigation -->
+                <div class="flex items-center gap-6">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-7 h-7 rounded-md bg-zinc-900 text-white flex items-center justify-center">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                            </svg>
+                        </div>
+                        <span class="font-semibold text-sm text-zinc-900 tracking-tight">Order Desk</span>
+                    </div>
+
+                    <nav class="hidden sm:flex items-center gap-1">
+                        <button onclick="switchView('orders')" id="nav-orders" class="nav-btn px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-100 text-zinc-900 transition">
+                            Orders
+                        </button>
+                        <button onclick="switchView('customers')" id="nav-customers" class="nav-btn px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 hover:text-zinc-900 transition">
+                            Customers
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Right: Primary Action & Utilities -->
+                <div class="flex items-center gap-2">
+                    <button onclick="openNewOrderModal()" class="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium rounded-lg transition flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        New Order
+                    </button>
+
+                    <!-- Data Menu Dropdown -->
+                    <div class="relative" id="dataMenuWrapper">
+                        <button type="button" onclick="toggleDataMenu()" class="p-1.5 text-zinc-500 hover:text-zinc-900 border border-zinc-200 rounded-lg bg-white transition" title="Data Backup & Export">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"/></svg>
+                        </button>
+                        <div id="dataMenuDropdown" class="hidden absolute right-0 mt-1.5 w-44 bg-white border border-zinc-200 rounded-lg shadow-lg py-1 z-40 text-xs">
+                            <button onclick="exportCSV(); toggleDataMenu();" class="w-full text-left px-3.5 py-2 text-zinc-700 hover:bg-zinc-50">Export CSV</button>
+                            <button onclick="exportJSON(); toggleDataMenu();" class="w-full text-left px-3.5 py-2 text-zinc-700 hover:bg-zinc-50">Backup JSON</button>
+                            <label class="block w-full text-left px-3.5 py-2 text-zinc-700 hover:bg-zinc-50 cursor-pointer">
+                                Restore JSON
+                                <input type="file" accept=".json" onchange="importJSON(event); toggleDataMenu();" class="hidden">
+                            </label>
+                            <div class="border-t border-zinc-100 my-1"></div>
+                            <button onclick="logoutPortal()" class="w-full text-left px-3.5 py-2 text-red-600 hover:bg-red-50 font-medium">Lock Workspace</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile View Switcher -->
+            <div class="sm:hidden border-t border-zinc-100 px-4 py-1.5 flex gap-2 bg-zinc-50">
+                <button onclick="switchView('orders')" id="mnav-orders" class="mnav-btn flex-1 py-1 text-xs font-medium rounded bg-white text-zinc-900 border border-zinc-200">Orders</button>
+                <button onclick="switchView('customers')" id="mnav-customers" class="mnav-btn flex-1 py-1 text-xs font-medium rounded text-zinc-600">Customers</button>
+            </div>
+        </header>
+
+        <!-- Main Container -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+            <!-- Minimalist KPI Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white p-4 rounded-xl border border-zinc-200">
+                    <span class="text-xs font-medium text-zinc-500">Total Orders</span>
+                    <div id="kpiTotalOrders" class="text-2xl font-semibold text-zinc-900 mt-1">0</div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-zinc-200">
+                    <span class="text-xs font-medium text-zinc-500">Order Pending</span>
+                    <div id="kpiPendingOrders" class="text-2xl font-semibold text-amber-600 mt-1">0</div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-zinc-200">
+                    <span class="text-xs font-medium text-zinc-500">Dispatched / Delivered</span>
+                    <div id="kpiDispatchedOrders" class="text-2xl font-semibold text-emerald-600 mt-1">0</div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-zinc-200">
+                    <span class="text-xs font-medium text-zinc-500">Total Order Value</span>
+                    <div id="kpiTotalAmount" class="text-2xl font-semibold text-zinc-900 mt-1">₹0</div>
+                </div>
+            </div>
+
+            <!-- ==================== VIEW 1: ORDERS LEDGER ==================== -->
+            <section id="view-orders" class="space-y-4">
+                <!-- Filter & Search Controls -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <!-- Status Filter Pills -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="statusFilterTabs">
+                        <button onclick="setStatusFilter('ALL')" data-status="ALL" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 text-white whitespace-nowrap transition">All</button>
+                        <button onclick="setStatusFilter('Order Pending')" data-status="Order Pending" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 whitespace-nowrap transition">Order Pending</button>
+                        <button onclick="setStatusFilter('Order Confirmed')" data-status="Order Confirmed" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 whitespace-nowrap transition">Order Confirmed</button>
+                        <button onclick="setStatusFilter('Packed')" data-status="Packed" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 whitespace-nowrap transition">Packed</button>
+                        <button onclick="setStatusFilter('Dispatched')" data-status="Dispatched" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 whitespace-nowrap transition">Dispatched</button>
+                        <button onclick="setStatusFilter('Delivered')" data-status="Delivered" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 whitespace-nowrap transition">Delivered</button>
+                    </div>
+
+                    <!-- Search Input -->
+                    <div class="relative w-full md:w-72">
+                        <svg class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input type="text" id="orderSearchInput" oninput="renderOrdersTable()" placeholder="Search order, customer, phone..."
+                            class="w-full pl-8 pr-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                    </div>
+                </div>
+
+                <!-- Orders Table Surface -->
+                <div class="bg-white border border-zinc-200 rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                                    <th class="py-3 px-4">Order No</th>
+                                    <th class="py-3 px-4">Customer</th>
+                                    <th class="py-3 px-4">Address & ID</th>
+                                    <th class="py-3 px-4">Amount & Transport</th>
+                                    <th class="py-3 px-4">Date</th>
+                                    <th class="py-3 px-4">Status</th>
+                                    <th class="py-3 px-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ordersTableBody" class="divide-y divide-zinc-100 text-xs">
+                                <!-- Dynamic Rows -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Clean Empty State -->
+                    <div id="ordersEmptyState" class="py-16 px-4 text-center">
+                        <p class="text-sm font-medium text-zinc-900">No orders recorded yet</p>
+                        <p class="text-xs text-zinc-500 mt-1">Click "New Order" to create your first customer order.</p>
+                        <button onclick="openNewOrderModal()" class="mt-4 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium rounded-lg transition">
+                            + Create First Order
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== VIEW 2: CUSTOMERS DIRECTORY ==================== -->
+            <section id="view-customers" class="hidden space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h2 class="text-sm font-semibold text-zinc-900">Saved Customers</h2>
+                    <div class="relative w-full sm:w-72">
+                        <svg class="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input type="text" id="customerSearchInput" oninput="renderCustomersTable()" placeholder="Search name, contact, GST/Aadhaar..."
+                            class="w-full pl-8 pr-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                    </div>
+                </div>
+
+                <div class="bg-white border border-zinc-200 rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                                    <th class="py-3 px-4">Customer Name</th>
+                                    <th class="py-3 px-4">Contact Details</th>
+                                    <th class="py-3 px-4">Address</th>
+                                    <th class="py-3 px-4">Aadhaar / GST No</th>
+                                    <th class="py-3 px-4">Total Orders</th>
+                                    <th class="py-3 px-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customersTableBody" class="divide-y divide-zinc-100 text-xs">
+                                <!-- Dynamic Rows -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="customersEmptyState" class="py-16 px-4 text-center">
+                        <p class="text-sm font-medium text-zinc-900">No customers saved yet</p>
+                        <p class="text-xs text-zinc-500 mt-1">Customers are automatically saved when you create an order.</p>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==================== MODAL: CREATE / EDIT ORDER (FULL EDIT ACCESS) ==================== -->
+    <div id="orderModal" class="fixed inset-0 z-50 hidden bg-zinc-900/40 backdrop-blur-[1px] flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-2xl rounded-xl border border-zinc-200 shadow-xl overflow-hidden my-auto">
+            <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+                <div>
+                    <h3 id="orderModalTitle" class="text-sm font-semibold text-zinc-900">New Order</h3>
+                    <p id="orderModalSubtitle" class="text-xs text-zinc-500 mt-0.5">Select an existing customer to auto-fill or enter a new customer.</p>
+                </div>
+                <button onclick="closeOrderModal()" class="text-zinc-400 hover:text-zinc-700 p-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="orderForm" class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="editingOrderId">
+
+                <!-- Existing Customer Quick Lookup (Visible on New Order) -->
+                <div id="customerLookupSection" class="bg-zinc-50 p-3.5 rounded-lg border border-zinc-200">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="savedCustomerDropdown" class="text-xs font-medium text-zinc-700">Auto-Fill Saved Customer</label>
+                        <span id="repeatOrderBadge" class="text-[11px] font-semibold text-zinc-900 bg-white border border-zinc-200 px-2 py-0.5 rounded">Order #1</span>
+                    </div>
+                    <select id="savedCustomerDropdown" onchange="onSelectSavedCustomer(this.value)"
+                        class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        <option value="">-- New Customer --</option>
+                    </select>
+                </div>
+
+                <!-- Section 1: Customer Details -->
+                <div class="space-y-3">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Customer Details</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Customer Name *</label>
+                            <input type="text" id="fCustName" required list="customerNameSuggestions" oninput="onTypeCustomerName(this.value)"
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                            <datalist id="customerNameSuggestions"></datalist>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Contact No *</label>
+                            <input type="tel" id="fCustPhone" required
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Alternate Contact No</label>
+                            <input type="tel" id="fCustAltPhone"
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Email ID</label>
+                            <input type="email" id="fCustEmail"
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Address *</label>
+                            <input type="text" id="fCustAddress" required
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">City *</label>
+                            <input type="text" id="fCustCity" required
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">State *</label>
+                            <input type="text" id="fCustState" required
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Pincode *</label>
+                            <input type="text" id="fCustPincode" required maxlength="10"
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Aadhaar Card No or GST No</label>
+                            <input type="text" id="fCustTaxId"
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs uppercase focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Order Details -->
+                <div class="space-y-3 pt-2 border-t border-zinc-100">
+                    <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Order Details</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Order No (Auto) *</label>
+                            <input type="text" id="fOrderNo" required
+                                class="w-full px-3 py-2 bg-zinc-50 border border-zinc-300 rounded-lg text-xs font-semibold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Customer Order # *</label>
+                            <input type="number" id="fCustOrderSeq" min="1" required
+                                class="w-full px-3 py-2 bg-zinc-50 border border-zinc-300 rounded-lg text-xs font-semibold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Order Date *</label>
+                            <input type="date" id="fOrderDate" required
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Order Amount (₹) *</label>
+                            <input type="number" id="fOrderAmount" min="0" step="0.01" required
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Transport *</label>
+                            <input type="text" id="fOrderTransport" required
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-zinc-700 mb-1">Current Status *</label>
+                            <select id="fOrderStatus" onchange="togglePendingField()"
+                                class="w-full px-3 py-2 bg-white border border-zinc-300 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-zinc-900">
+                                <option value="Order Pending">Order Pending</option>
+                                <option value="Order Confirmed">Order Confirmed</option>
+                                <option value="Packed">Packed</option>
+                                <option value="Dispatched">Dispatched</option>
+                                <option value="Delivered">Delivered</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Conditional Pending Reason -->
+                    <div id="pendingReasonWrapper" class="hidden pt-1">
+                        <label class="block text-xs font-medium text-amber-800 mb-1">Pending Reason *</label>
+                        <input type="text" id="fPendingReason" placeholder="Enter reason why this order is pending..."
+                            class="w-full px-3 py-2 bg-amber-50/60 border border-amber-300 rounded-lg text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-zinc-200">
+                    <button type="button" onclick="closeOrderModal()" class="px-4 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-900 bg-zinc-100 rounded-lg transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 rounded-lg transition">
+                        Save Order
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: EDIT CUSTOMER PROFILE ==================== -->
+    <div id="customerModal" class="fixed inset-0 z-50 hidden bg-zinc-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-xl border border-zinc-200 shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-zinc-900">Edit Customer Profile</h3>
+                <button onclick="closeCustomerModal()" class="text-zinc-400 hover:text-zinc-700 p-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="customerEditForm" class="p-6 space-y-3">
+                <input type="hidden" id="editCustId">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">Customer Name *</label>
+                        <input type="text" id="ecName" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">Contact No *</label>
+                        <input type="tel" id="ecPhone" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">Alternate Contact No</label>
+                        <input type="tel" id="ecAltPhone" class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">Email ID</label>
+                        <input type="email" id="ecEmail" class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">Address *</label>
+                        <input type="text" id="ecAddress" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">City *</label>
+                        <input type="text" id="ecCity" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">State *</label>
+                        <input type="text" id="ecState" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">Pincode *</label>
+                        <input type="text" id="ecPincode" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-700 mb-1">Aadhaar Card No or GST No</label>
+                        <input type="text" id="ecTaxId" class="w-full px-3 py-2 border border-zinc-300 rounded-lg text-xs uppercase">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-4 border-t border-zinc-200">
+                    <button type="button" onclick="closeCustomerModal()" class="px-4 py-2 text-xs font-medium text-zinc-600 bg-zinc-100 rounded-lg">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-medium text-white bg-zinc-900 rounded-lg">Update Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRM DELETE ==================== -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden bg-zinc-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-xl border border-zinc-200 shadow-xl p-5 space-y-4">
+            <div>
+                <h3 class="text-sm font-semibold text-zinc-900">Delete Record</h3>
+                <p id="deleteModalMsg" class="text-xs text-zinc-500 mt-1">Are you sure you want to delete this record? This cannot be undone.</p>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeDeleteModal()" class="px-3.5 py-1.5 text-xs font-medium text-zinc-600 bg-zinc-100 rounded-lg">Cancel</button>
+                <button id="confirmDeleteBtn" class="px-3.5 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Minimal Notification Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg"></div>
+
+    <script>
+        // ==================== CONFIGURATION & STATE ====================
+        const PASSCODE = "001122";
+        const KEY_ORDERS = "od_orders_prod_v1";
+        const KEY_CUSTOMERS = "od_customers_prod_v1";
+        const KEY_AUTH = "od_session_auth_v1";
+
+        let orders = [];
+        let customers = [];
+        let activeStatusFilter = "ALL";
+        let pendingDeleteAction = null;
+
+        // ==================== INITIALIZATION ====================
+        window.addEventListener("DOMContentLoaded", () => {
+            loadState();
+            if (sessionStorage.getItem(KEY_AUTH) === "1") {
+                showWorkspace();
+            }
+
+            document.getElementById("loginForm").addEventListener("submit", handleLogin);
+            document.getElementById("orderForm").addEventListener("submit", handleSaveOrder);
+            document.getElementById("customerEditForm").addEventListener("submit", handleSaveCustomerEdit);
+
+            // Close dropdown on outside click
+            document.addEventListener("click", (e) => {
+                const wrapper = document.getElementById("dataMenuWrapper");
+                if (wrapper && !wrapper.contains(e.target)) {
+                    document.getElementById("dataMenuDropdown").classList.add("hidden");
+                }
+            });
+        });
+
+        function loadState() {
+            try {
+                const rawOrders = localStorage.getItem(KEY_ORDERS);
+                const rawCustomers = localStorage.getItem(KEY_CUSTOMERS);
+                orders = rawOrders ? JSON.parse(rawOrders) : [];
+                customers = rawCustomers ? JSON.parse(rawCustomers) : [];
+            } catch (e) {
+                orders = [];
+                customers = [];
+            }
+        }
+
+        function persistState() {
+            localStorage.setItem(KEY_ORDERS, JSON.stringify(orders));
+            localStorage.setItem(KEY_CUSTOMERS, JSON.stringify(customers));
+            renderAll();
+        }
+
+        // ==================== AUTHENTICATION ====================
+        function handleLogin(e) {
+            e.preventDefault();
+            const val = document.getElementById("portalPassword").value.trim();
+            if (val === PASSCODE) {
+                sessionStorage.setItem(KEY_AUTH, "1");
+                document.getElementById("loginError").classList.add("hidden");
+                showWorkspace();
+            } else {
+                document.getElementById("loginError").classList.remove("hidden");
+                document.getElementById("portalPassword").focus();
+            }
+        }
+
+        function showWorkspace() {
+            document.getElementById("loginScreen").classList.add("hidden");
+            document.getElementById("appShell").classList.remove("hidden");
+            renderAll();
+        }
+
+        function logoutPortal() {
+            sessionStorage.removeItem(KEY_AUTH);
+            document.getElementById("portalPassword").value = "";
+            document.getElementById("appShell").classList.add("hidden");
+            document.getElementById("loginScreen").classList.remove("hidden");
+        }
+
+        // ==================== VIEW & FILTER NAVIGATION ====================
+        function switchView(view) {
+            document.getElementById("view-orders").classList.toggle("hidden", view !== "orders");
+            document.getElementById("view-customers").classList.toggle("hidden", view !== "customers");
+
+            document.querySelectorAll(".nav-btn").forEach(btn => {
+                btn.classList.remove("bg-zinc-100", "text-zinc-900");
+                btn.classList.add("text-zinc-600");
+            });
+            const activeBtn = document.getElementById(`nav-${view}`);
+            if (activeBtn) {
+                activeBtn.classList.add("bg-zinc-100", "text-zinc-900");
+                activeBtn.classList.remove("text-zinc-600");
+            }
+
+            document.querySelectorAll(".mnav-btn").forEach(btn => {
+                btn.classList.remove("bg-white", "text-zinc-900", "border", "border-zinc-200");
+                btn.classList.add("text-zinc-600");
+            });
+            const activeMBtn = document.getElementById(`mnav-${view}`);
+            if (activeMBtn) {
+                activeMBtn.classList.add("bg-white", "text-zinc-900", "border", "border-zinc-200");
+                activeMBtn.classList.remove("text-zinc-600");
+            }
+        }
+
+        function setStatusFilter(status) {
+            activeStatusFilter = status;
+            document.querySelectorAll(".filter-tab").forEach(tab => {
+                const isSelected = tab.dataset.status === status;
+                tab.classList.toggle("bg-zinc-900", isSelected);
+                tab.classList.toggle("text-white", isSelected);
+                tab.classList.toggle("bg-white", !isSelected);
+                tab.classList.toggle("border", !isSelected);
+                tab.classList.toggle("border-zinc-200", !isSelected);
+                tab.classList.toggle("text-zinc-600", !isSelected);
+            });
+            renderOrdersTable();
+        }
+
+        function toggleDataMenu() {
+            document.getElementById("dataMenuDropdown").classList.toggle("hidden");
+        }
+
+        // ==================== RENDERING ====================
+        function renderAll() {
+            updateKPIs();
+            renderOrdersTable();
+            renderCustomersTable();
+        }
+
+        function updateKPIs() {
+            const totalOrders = orders.length;
+            const pending = orders.filter(o => o.status === "Order Pending").length;
+            const dispatched = orders.filter(o => o.status === "Dispatched" || o.status === "Delivered").length;
+            const totalAmount = orders.reduce((acc, o) => acc + (Number(o.amount) || 0), 0);
+
+            document.getElementById("kpiTotalOrders").textContent = totalOrders;
+            document.getElementById("kpiPendingOrders").textContent = pending;
+            document.getElementById("kpiDispatchedOrders").textContent = dispatched;
+            document.getElementById("kpiTotalAmount").textContent = `₹${totalAmount.toLocaleString("en-IN")}`;
+        }
+
+        function renderOrdersTable() {
+            const query = document.getElementById("orderSearchInput").value.trim().toLowerCase();
+            const tbody = document.getElementById("ordersTableBody");
+            const emptyState = document.getElementById("ordersEmptyState");
+
+            const filtered = [...orders].reverse().filter(o => {
+                const statusOk = activeStatusFilter === "ALL" || o.status === activeStatusFilter;
+                const hay = `${o.orderNo} ${o.customerName} ${o.phone} ${o.altPhone} ${o.city} ${o.state} ${o.transport} ${o.taxId}`.toLowerCase();
+                return statusOk && (!query || hay.includes(query));
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = "";
+                emptyState.classList.remove("hidden");
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+            tbody.innerHTML = filtered.map(o => `
+                <tr class="hover:bg-zinc-50/80 transition align-top">
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <div class="font-semibold text-zinc-900">${esc(o.orderNo)}</div>
+                        <div class="text-[11px] text-zinc-500 mt-0.5">Order #${o.customerOrderSeq || 1}</div>
+                    </td>
+                    <td class="py-3 px-4">
+                        <div class="font-medium text-zinc-900">${esc(o.customerName)}</div>
+                        <div class="text-zinc-500 mt-0.5">${esc(o.phone)}${o.altPhone ? ` · ${esc(o.altPhone)}` : ""}</div>
+                        ${o.email ? `<div class="text-[11px] text-zinc-400">${esc(o.email)}</div>` : ""}
+                    </td>
+                    <td class="py-3 px-4 max-w-[230px]">
+                        <div class="text-zinc-800">${esc(o.address)}</div>
+                        <div class="text-zinc-500 mt-0.5">${esc(o.city)}, ${esc(o.state)} — ${esc(o.pincode)}</div>
+                        ${o.taxId ? `<div class="text-[11px] font-mono text-zinc-600 mt-0.5">${esc(o.taxId)}</div>` : ""}
+                    </td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <div class="font-semibold text-zinc-900">₹${Number(o.amount).toLocaleString("en-IN")}</div>
+                        <div class="text-zinc-500 mt-0.5">${esc(o.transport)}</div>
+                    </td>
+                    <td class="py-3 px-4 whitespace-nowrap text-zinc-600">
+                        ${esc(o.date)}
+                    </td>
+                    <td class="py-3 px-4">
+                        ${renderStatusBadge(o)}
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <button onclick="openEditOrderModal('${o.id}')" class="px-2.5 py-1 text-xs font-medium text-zinc-700 hover:text-zinc-900 bg-zinc-100 hover:bg-zinc-200 rounded-md transition mr-1">
+                            Edit
+                        </button>
+                        <button onclick="askDeleteOrder('${o.id}', '${esc(o.orderNo)}')" class="px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded-md transition">
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        function renderStatusBadge(order) {
+            const palette = {
+                "Order Pending": "bg-amber-50 text-amber-700 border-amber-200",
+                "Order Confirmed": "bg-blue-50 text-blue-700 border-blue-200",
+                "Packed": "bg-purple-50 text-purple-700 border-purple-200",
+                "Dispatched": "bg-sky-50 text-sky-700 border-sky-200",
+                "Delivered": "bg-emerald-50 text-emerald-700 border-emerald-200"
+            };
+            const cls = palette[order.status] || "bg-zinc-100 text-zinc-700 border-zinc-200";
+            let html = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${cls}">${esc(order.status)}</span>`;
+            if (order.status === "Order Pending" && order.pendingReason) {
+                html += `<div class="mt-1 text-[11px] text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded px-2 py-1 max-w-[200px]">
+                    ${esc(order.pendingReason)}
+                </div>`;
+            }
+            return html;
+        }
+
+        function renderCustomersTable() {
+            const query = document.getElementById("customerSearchInput").value.trim().toLowerCase();
+            const tbody = document.getElementById("customersTableBody");
+            const emptyState = document.getElementById("customersEmptyState");
+
+            const filtered = customers.filter(c => {
+                const hay = `${c.name} ${c.phone} ${c.altPhone} ${c.email} ${c.city} ${c.state} ${c.taxId}`.toLowerCase();
+                return !query || hay.includes(query);
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = "";
+                emptyState.classList.remove("hidden");
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+            tbody.innerHTML = filtered.map(c => {
+                const count = getCustomerOrderCount(c.name, c.phone);
+                return `
+                <tr class="hover:bg-zinc-50/80 transition align-top">
+                    <td class="py-3 px-4 font-medium text-zinc-900">${esc(c.name)}</td>
+                    <td class="py-3 px-4">
+                        <div class="text-zinc-800">${esc(c.phone)}</div>
+                        ${c.altPhone ? `<div class="text-zinc-500">${esc(c.altPhone)}</div>` : ""}
+                        ${c.email ? `<div class="text-zinc-400 text-[11px]">${esc(c.email)}</div>` : ""}
+                    </td>
+                    <td class="py-3 px-4 max-w-[240px]">
+                        <div class="text-zinc-800">${esc(c.address)}</div>
+                        <div class="text-zinc-500">${esc(c.city)}, ${esc(c.state)} — ${esc(c.pincode)}</div>
+                    </td>
+                    <td class="py-3 px-4 font-mono text-zinc-700">${esc(c.taxId) || "—"}</td>
+                    <td class="py-3 px-4">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-zinc-100 text-zinc-800">
+                            ${count} Order${count === 1 ? "" : "s"}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <button onclick="startOrderForCustomer('${c.id}')" class="px-2.5 py-1 text-xs font-medium text-white bg-zinc-900 hover:bg-zinc-800 rounded-md transition mr-1">
+                            + Order #${count + 1}
+                        </button>
+                        <button onclick="openEditCustomerModal('${c.id}')" class="px-2.5 py-1 text-xs font-medium text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded-md transition mr-1">
+                            Edit
+                        </button>
+                        <button onclick="askDeleteCustomer('${c.id}', '${esc(c.name)}')" class="px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 rounded-md transition">
+                            Delete
+                        </button>
+                    </td>
+                </tr>`;
+            }).join("");
+        }
+
+        // ==================== ORDER MODAL & AUTO-FILL LOGIC ====================
+        function generateNextOrderNo() {
+            if (orders.length === 0) return "ORD-0001";
+            let max = 0;
+            orders.forEach(o => {
+                const m = String(o.orderNo).match(/(\d+)$/);
+                if (m) {
+                    const n = parseInt(m[1], 10);
+                    if (n > max) max = n;
+                }
+            });
+            return `ORD-${String(max + 1).padStart(4, "0")}`;
+        }
+
+        function getCustomerOrderCount(name, phone) {
+            const normName = (name || "").trim().toLowerCase();
+            const normPhone = (phone || "").trim();
+            return orders.filter(o =>
+                (normName && o.customerName.trim().toLowerCase() === normName) ||
+                (normPhone && o.phone.trim() === normPhone)
+            ).length;
+        }
+
+        function populateCustomerLookup() {
+            const select = document.getElementById("savedCustomerDropdown");
+            const datalist = document.getElementById("customerNameSuggestions");
+
+            select.innerHTML = `<option value="">-- New Customer --</option>`;
+            datalist.innerHTML = "";
+
+            customers.forEach(c => {
+                const count = getCustomerOrderCount(c.name, c.phone);
+                const opt = document.createElement("option");
+                opt.value = c.id;
+                opt.textContent = `${c.name} (${c.phone}) — Previous Orders: ${count}`;
+                select.appendChild(opt);
+
+                const dOpt = document.createElement("option");
+                dOpt.value = c.name;
+                datalist.appendChild(dOpt);
+            });
+        }
+
+        function openNewOrderModal() {
+            document.getElementById("orderForm").reset();
+            document.getElementById("editingOrderId").value = "";
+            document.getElementById("orderModalTitle").textContent = "New Order";
+            document.getElementById("orderModalSubtitle").textContent = "Select an existing customer to auto-fill or enter a new customer.";
+            document.getElementById("customerLookupSection").classList.remove("hidden");
+
+            populateCustomerLookup();
+            document.getElementById("fOrderNo").value = generateNextOrderNo();
+            document.getElementById("fCustOrderSeq").value = 1;
+            document.getElementById("repeatOrderBadge").textContent = "Order #1";
+            document.getElementById("fOrderDate").value = new Date().toISOString().split("T")[0];
+            document.getElementById("fOrderStatus").value = "Order Confirmed";
+            togglePendingField();
+
+            document.getElementById("orderModal").classList.remove("hidden");
+        }
+
+        function startOrderForCustomer(custId) {
+            openNewOrderModal();
+            document.getElementById("savedCustomerDropdown").value = custId;
+            onSelectSavedCustomer(custId);
+        }
+
+        function onSelectSavedCustomer(custId) {
+            if (!custId) {
+                ["fCustName", "fCustPhone", "fCustAltPhone", "fCustEmail", "fCustAddress", "fCustCity", "fCustState", "fCustPincode", "fCustTaxId"].forEach(id => {
+                    document.getElementById(id).value = "";
+                });
+                document.getElementById("fCustOrderSeq").value = 1;
+                document.getElementById("repeatOrderBadge").textContent = "Order #1";
+                return;
+            }
+            const c = customers.find(item => item.id === custId);
+            if (c) fillCustomerInputs(c);
+        }
+
+        function onTypeCustomerName(val) {
+            if (document.getElementById("editingOrderId").value) return;
+            const match = customers.find(c => c.name.trim().toLowerCase() === val.trim().toLowerCase());
+            if (match) {
+                document.getElementById("savedCustomerDropdown").value = match.id;
+                fillCustomerInputs(match);
+            } else {
+                const count = getCustomerOrderCount(val, "");
+                document.getElementById("fCustOrderSeq").value = count + 1;
+                document.getElementById("repeatOrderBadge").textContent = `Order #${count + 1}`;
+            }
+        }
+
+        function fillCustomerInputs(c) {
+            document.getElementById("fCustName").value = c.name || "";
+            document.getElementById("fCustPhone").value = c.phone || "";
+            document.getElementById("fCustAltPhone").value = c.altPhone || "";
+            document.getElementById("fCustEmail").value = c.email || "";
+            document.getElementById("fCustAddress").value = c.address || "";
+            document.getElementById("fCustCity").value = c.city || "";
+            document.getElementById("fCustState").value = c.state || "";
+            document.getElementById("fCustPincode").value = c.pincode || "";
+            document.getElementById("fCustTaxId").value = c.taxId || "";
+
+            const nextSeq = getCustomerOrderCount(c.name, c.phone) + 1;
+            document.getElementById("fCustOrderSeq").value = nextSeq;
+            document.getElementById("repeatOrderBadge").textContent = `Order #${nextSeq}`;
+        }
+
+        function openEditOrderModal(orderId) {
+            const o = orders.find(item => item.id === orderId);
+            if (!o) return;
+
+            document.getElementById("editingOrderId").value = o.id;
+            document.getElementById("orderModalTitle").textContent = `Edit Order — ${o.orderNo}`;
+            document.getElementById("orderModalSubtitle").textContent = "Full edit access enabled for all order and customer fields.";
+            document.getElementById("customerLookupSection").classList.add("hidden");
+
+            document.getElementById("fCustName").value = o.customerName || "";
+            document.getElementById("fCustPhone").value = o.phone || "";
+            document.getElementById("fCustAltPhone").value = o.altPhone || "";
+            document.getElementById("fCustEmail").value = o.email || "";
+            document.getElementById("fCustAddress").value = o.address || "";
+            document.getElementById("fCustCity").value = o.city || "";
+            document.getElementById("fCustState").value = o.state || "";
+            document.getElementById("fCustPincode").value = o.pincode || "";
+            document.getElementById("fCustTaxId").value = o.taxId || "";
+
+            document.getElementById("fOrderNo").value = o.orderNo || "";
+            document.getElementById("fCustOrderSeq").value = o.customerOrderSeq || 1;
+            document.getElementById("fOrderDate").value = o.date || "";
+            document.getElementById("fOrderAmount").value = o.amount ?? "";
+            document.getElementById("fOrderTransport").value = o.transport || "";
+            document.getElementById("fOrderStatus").value = o.status || "Order Confirmed";
+            document.getElementById("fPendingReason").value = o.pendingReason || "";
+
+            togglePendingField();
+            document.getElementById("orderModal").classList.remove("hidden");
+        }
+
+        function closeOrderModal() {
+            document.getElementById("orderModal").classList.add("hidden");
+        }
+
+        function togglePendingField() {
+            const isPending = document.getElementById("fOrderStatus").value === "Order Pending";
+            const wrapper = document.getElementById("pendingReasonWrapper");
+            const input = document.getElementById("fPendingReason");
+            wrapper.classList.toggle("hidden", !isPending);
+            input.required = isPending;
+        }
+
+        function handleSaveOrder(e) {
+            e.preventDefault();
+
+            const editId = document.getElementById("editingOrderId").value;
+            const status = document.getElementById("fOrderStatus").value;
+            const pendingReason = status === "Order Pending" ? document.getElementById("fPendingReason").value.trim() : "";
+
+            const payload = {
+                customerName: document.getElementById("fCustName").value.trim(),
+                phone: document.getElementById("fCustPhone").value.trim(),
+                altPhone: document.getElementById("fCustAltPhone").value.trim(),
+                email: document.getElementById("fCustEmail").value.trim(),
+                address: document.getElementById("fCustAddress").value.trim(),
+                city: document.getElementById("fCustCity").value.trim(),
+                state: document.getElementById("fCustState").value.trim(),
+                pincode: document.getElementById("fCustPincode").value.trim(),
+                taxId: document.getElementById("fCustTaxId").value.trim().toUpperCase(),
+                orderNo: document.getElementById("fOrderNo").value.trim(),
+                customerOrderSeq: parseInt(document.getElementById("fCustOrderSeq").value, 10) || 1,
+                date: document.getElementById("fOrderDate").value,
+                amount: parseFloat(document.getElementById("fOrderAmount").value) || 0,
+                transport: document.getElementById("fOrderTransport").value.trim(),
+                status,
+                pendingReason
+            };
+
+            // Upsert customer in master directory
+            let existingCust = customers.find(c =>
+                c.name.trim().toLowerCase() === payload.customerName.toLowerCase() ||
+                c.phone.trim() === payload.phone
+            );
+
+            let customerId;
+            if (existingCust) {
+                existingCust.name = payload.customerName;
+                existingCust.phone = payload.phone;
+                existingCust.altPhone = payload.altPhone;
+                existingCust.email = payload.email;
+                existingCust.address = payload.address;
+                existingCust.city = payload.city;
+                existingCust.state = payload.state;
+                existingCust.pincode = payload.pincode;
+                existingCust.taxId = payload.taxId;
+                customerId = existingCust.id;
+            } else {
+                customerId = "cust_" + Date.now();
+                customers.push({
+                    id: customerId,
+                    name: payload.customerName,
+                    phone: payload.phone,
+                    altPhone: payload.altPhone,
+                    email: payload.email,
+                    address: payload.address,
+                    city: payload.city,
+                    state: payload.state,
+                    pincode: payload.pincode,
+                    taxId: payload.taxId
+                });
+            }
+
+            if (editId) {
+                const idx = orders.findIndex(o => o.id === editId);
+                if (idx !== -1) {
+                    orders[idx] = { ...orders[idx], ...payload, customerId };
+                }
+                showToast("Order updated");
+            } else {
+                orders.push({
+                    id: "ord_" + Date.now(),
+                    customerId,
+                    ...payload
+                });
+                showToast("Order saved");
+            }
+
+            persistState();
+            closeOrderModal();
+        }
+
+        // ==================== CUSTOMER PROFILE EDIT ====================
+        function openEditCustomerModal(custId) {
+            const c = customers.find(item => item.id === custId);
+            if (!c) return;
+
+            document.getElementById("editCustId").value = c.id;
+            document.getElementById("ecName").value = c.name || "";
+            document.getElementById("ecPhone").value = c.phone || "";
+            document.getElementById("ecAltPhone").value = c.altPhone || "";
+            document.getElementById("ecEmail").value = c.email || "";
+            document.getElementById("ecAddress").value = c.address || "";
+            document.getElementById("ecCity").value = c.city || "";
+            document.getElementById("ecState").value = c.state || "";
+            document.getElementById("ecPincode").value = c.pincode || "";
+            document.getElementById("ecTaxId").value = c.taxId || "";
+
+            document.getElementById("customerModal").classList.remove("hidden");
+        }
+
+        function closeCustomerModal() {
+            document.getElementById("customerModal").classList.add("hidden");
+        }
+
+        function handleSaveCustomerEdit(e) {
+            e.preventDefault();
+            const id = document.getElementById("editCustId").value;
+            const idx = customers.findIndex(c => c.id === id);
+            if (idx === -1) return;
+
+            customers[idx] = {
+                ...customers[idx],
+                name: document.getElementById("ecName").value.trim(),
+                phone: document.getElementById("ecPhone").value.trim(),
+                altPhone: document.getElementById("ecAltPhone").value.trim(),
+                email: document.getElementById("ecEmail").value.trim(),
+                address: document.getElementById("ecAddress").value.trim(),
+                city: document.getElementById("ecCity").value.trim(),
+                state: document.getElementById("ecState").value.trim(),
+                pincode: document.getElementById("ecPincode").value.trim(),
+                taxId: document.getElementById("ecTaxId").value.trim().toUpperCase()
+            };
+
+            persistState();
+            closeCustomerModal();
+            showToast("Customer updated");
+        }
+
+        // ==================== DELETE CONFIRMATION ====================
+        function askDeleteOrder(id, orderNo) {
+            document.getElementById("deleteModalMsg").textContent = `Delete order ${orderNo}? This action cannot be undone.`;
+            pendingDeleteAction = () => {
+                orders = orders.filter(o => o.id !== id);
+                persistState();
+                showToast("Order deleted");
+            };
+            document.getElementById("deleteModal").classList.remove("hidden");
+        }
+
+        function askDeleteCustomer(id, name) {
+            document.getElementById("deleteModalMsg").textContent = `Remove ${name} from saved customers? Existing orders will remain intact.`;
+            pendingDeleteAction = () => {
+                customers = customers.filter(c => c.id !== id);
+                persistState();
+                showToast("Customer removed");
+            };
+            document.getElementById("deleteModal").classList.remove("hidden");
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteAction = null;
+            document.getElementById("deleteModal").classList.add("hidden");
+        }
+
+        document.getElementById("confirmDeleteBtn").addEventListener("click", () => {
+            if (typeof pendingDeleteAction === "function") pendingDeleteAction();
+            closeDeleteModal();
+        });
+
+        // ==================== EXPORT / BACKUP ====================
+        function exportCSV() {
+            if (orders.length === 0) {
+                showToast("No orders to export");
+                return;
+            }
+            const headers = ["Order No", "Customer Order #", "Order Date", "Customer Name", "Contact No", "Alternate Contact", "Email", "Address", "City", "State", "Pincode", "Aadhaar/GST", "Order Amount", "Transport", "Current Status", "Pending Reason"];
+            const rows = orders.map(o => [
+                o.orderNo, o.customerOrderSeq, o.date,
+                `"${(o.customerName || "").replace(/"/g, '""')}"`,
+                o.phone, o.altPhone, o.email,
+                `"${(o.address || "").replace(/"/g, '""')}"`,
+                o.city, o.state, o.pincode, o.taxId,
+                o.amount, `"${(o.transport || "").replace(/"/g, '""')}"`,
+                o.status, `"${(o.pendingReason || "").replace(/"/g, '""')}"`
+            ]);
+            const csv = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+            const a = document.createElement("a");
+            a.href = encodeURI(csv);
+            a.download = `orders_${new Date().toISOString().split("T")[0]}.csv`;
+            a.click();
+            showToast("CSV downloaded");
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify({ orders, customers }, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `order_backup_${new Date().toISOString().split("T")[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("Backup downloaded");
+        }
+
+        function importJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if (Array.isArray(data.orders) && Array.isArray(data.customers)) {
+                        orders = data.orders;
+                        customers = data.customers;
+                        persistState();
+                        showToast("Backup restored");
+                    } else {
+                        showToast("Invalid backup file");
+                    }
+                } catch {
+                    showToast("Failed to read file");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // ==================== UTILITIES ====================
+        function esc(str) {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById("toast");
+            el.textContent = msg;
+            el.classList.remove("hidden");
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2500);
+        }
+    </script>
+</body>
+</html>
